@@ -21,28 +21,42 @@ button.alt{background:#e3ece7;color:#17231d}
 <body>
 <header>Milk Book</header>
 <main>
+<section><label>Date<input id="date" type="date"></label></section>
 <section>
-  <h2>Add a person</h2>
+  <h2>Add or update a seller</h2>
   <form id="personForm">
     <input id="name" placeholder="Name" required>
     <input id="phone" type="tel" placeholder="Phone, e.g. 0712345678" required>
-    <select id="role"><option value="seller">Seller (I buy milk from them)</option><option value="buyer">Buyer (I sell milk to them)</option></select>
     <select id="channel"><option value="wa">Has WhatsApp</option><option value="sms">SMS only</option></select>
-    <input id="price" type="number" step="0.01" min="0.01" placeholder="Price per litre (KSh)" required>
-    <button>Save person</button>
+    <input id="price" type="number" step="0.01" min="0.01" placeholder="Price you pay per litre (KSh)" required>
+    <button>Save seller</button>
   </form>
 </section>
 <section>
-  <h2>Record</h2>
+  <h2>Milk from a seller</h2>
   <select id="who"></select>
   <div id="balance"></div>
-  <input id="date" type="date">
   <input id="litres" type="number" step="0.1" min="0.1" placeholder="Litres">
   <button id="addMilk">Save milk</button>
   <input id="amount" type="number" step="1" min="1" placeholder="Amount paid (KSh)">
   <button id="addPay" class="alt">Save payment</button>
   <div class="row"><button id="sendLast">Send last receipt</button><button id="sendMonth">Send month statement</button></div>
   <ul id="history"></ul>
+</section>
+<section>
+  <h2>Today's messages</h2>
+  <ul id="todayList"></ul>
+</section>
+<section>
+  <h2>Milk I sold</h2>
+  <input id="soldL" type="number" step="0.1" min="0.1" placeholder="Litres sold">
+  <input id="soldP" type="number" step="0.01" min="0.01" placeholder="Selling price per litre (KSh)">
+  <button id="addSale">Save sale</button>
+  <ul id="sales"></ul>
+</section>
+<section>
+  <h2>Summary</h2>
+  <div id="summary" style="white-space:pre-line"></div>
 </section>
 <section>
   <h2>Backup</h2>
@@ -63,23 +77,43 @@ const mine=p=>db.entries.filter(e=>e.pid===p.id);
 const bal=p=>mine(p).reduce((s,e)=>s+(e.type==='milk'?e.total:-e.total),0);
 function intl(n){n=n.replace(/\D/g,'');return n.startsWith('0')?'254'+n.slice(1):n.length===9?'254'+n:n}
 function owing(p){const b=bal(p);if(Math.abs(b)<0.005)return 'Balance: settled';
-  const payer=p.role==='seller'?'Buyer owes seller':'Customer owes';
-  return b>0?payer+' '+money(b):'Paid in advance '+money(-b)}
+  return b>0?'To be paid to seller: '+money(b):'Seller paid in advance: '+money(-b)}
 const line=e=>e.date+': '+(e.type==='milk'?e.litres+' L @ '+money(e.price)+' = '+money(e.total):'Paid '+money(e.total));
+const sum=(a,k)=>Math.round(a.reduce((s,x)=>s+(x[k]||0),0)*100)/100;
+function button(text,fn){const b=document.createElement('button');b.type='button';b.className='alt';b.textContent=text;b.onclick=fn;return b}
+function delButton(list,item){return button('Delete',()=>{if(confirm('Delete this record?')){list.splice(list.indexOf(item),1);save();render()}})}
+function dayText(p){const d=$('date').value||today(),all=mine(p).filter(e=>e.type==='milk');
+  const day=all.filter(e=>e.date===d),month=all.filter(e=>e.date.startsWith(d.slice(0,7))&&e.date<=d);
+  return 'Hello '+p.name+', on '+d+' you sold me '+sum(day,'litres')+' L ('+money(sum(day,'total'))+').\nThis month so far: '+sum(month,'litres')+' L.\n'+owing(p)}
+function extras(){
+  db.sales=db.sales||[];
+  const d=$('date').value||today(),m=d.slice(0,7);
+  const got=db.entries.filter(e=>e.type==='milk');
+  $('todayList').replaceChildren(...db.people.filter(p=>got.some(e=>e.pid===p.id&&e.date===d)).map(p=>{
+    const li=document.createElement('li');li.textContent=p.name+': '+sum(got.filter(e=>e.pid===p.id&&e.date===d),'litres')+' L';
+    li.append(button('Send message',()=>send(p,dayText(p))));return li}));
+  $('sales').replaceChildren(...db.sales.slice(-5).reverse().map(x=>{const li=document.createElement('li');
+    li.textContent=x.date+': '+x.litres+' L = '+money(x.total);li.append(delButton(db.sales,x));return li}));
+  const part=(label,f)=>{const b=got.filter(e=>f(e.date)),c=db.sales.filter(e=>f(e.date));
+    return label+'\nBought: '+sum(b,'litres')+' L, '+money(sum(b,'total'))+'\nSold: '+sum(c,'litres')+' L, '+money(sum(c,'total'))+'\nSales minus milk cost: '+money(sum(c,'total')-sum(b,'total'))};
+  $('summary').textContent=part(d,x=>x===d)+'\n\n'+part('Month '+m,x=>x.startsWith(m));
+}
 function render(){
   const sel=$('who').value;
-  $('who').replaceChildren(...db.people.map(p=>new Option(p.name+' ('+p.role+')',p.id)));
+  $('who').replaceChildren(...db.people.map(p=>new Option(p.name,p.id)));
   if(db.people.some(p=>p.id===sel))$('who').value=sel;
   const p=person();
-  $('balance').textContent=p?owing(p):'Add a person first';
-  $('history').replaceChildren(...(p?mine(p).slice(-10).reverse():[]).map(e=>{const li=document.createElement('li');li.textContent=line(e);return li}));
+  $('balance').textContent=p?owing(p):'Add a seller first';
+  $('history').replaceChildren(...(p?mine(p).slice(-10).reverse():[]).map(e=>{const li=document.createElement('li');li.textContent=line(e);li.append(delButton(db.entries,e));return li}));
+  extras();
 }
 $('personForm').onsubmit=ev=>{ev.preventDefault();
-  const p={id:String(Date.now()),name:$('name').value.trim(),phone:intl($('phone').value),role:$('role').value,channel:$('channel').value,price:+$('price').value};
-  db.people.push(p);save();ev.target.reset();render();$('who').value=p.id;render()};
+  const p={id:String(Date.now()),name:$('name').value.trim(),phone:intl($('phone').value),channel:$('channel').value,price:+$('price').value};
+  const old=db.people.find(x=>x.phone===p.phone);
+  if(old){p.id=old.id;Object.assign(old,p)}else db.people.push(p);save();ev.target.reset();render();$('who').value=p.id;render()};
 function add(type,input){
   const p=person(),v=+$(input).value;
-  if(!p||!(v>0))return alert('Choose a person and enter a number above 0');
+  if(!p||!(v>0))return alert('Choose a seller and enter a number above 0');
   const e={pid:p.id,type,date:$('date').value||today()};
   if(type==='milk'){e.litres=v;e.price=p.price;e.total=Math.round(v*p.price*100)/100}else e.total=v;
   db.entries.push(e);save();$(input).value='';render()}
@@ -97,6 +131,11 @@ $('sendMonth').onclick=()=>{const p=person();if(!p)return;
   const L=list.reduce((s,e)=>s+(e.litres||0),0);
   send(p,'Hello '+p.name+', statement for '+m+'\n'+list.map(line).join('\n')+'\nTotal milk: '+Math.round(L*10)/10+' L\n'+owing(p))};
 $('who').onchange=render;
+$('date').onchange=render;
+$('addSale').onclick=()=>{const L=+$('soldL').value,pr=+$('soldP').value;
+  if(!(L>0&&pr>0))return alert('Enter litres and price above 0');
+  db.sales=db.sales||[];db.sales.push({date:$('date').value||today(),litres:L,price:pr,total:Math.round(L*pr*100)/100});
+  save();$('soldL').value='';render()};
 $('backup').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='milkbook-'+today()+'.json';a.click()};
 $('restore').onchange=async ev=>{try{const d=JSON.parse(await ev.target.files[0].text());
   if(!Array.isArray(d.people)||!Array.isArray(d.entries))throw 0;
