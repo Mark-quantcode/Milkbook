@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#176b45">
+<title>Milk Book</title>
+<link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f3f6f4;color:#17231d}
+header{background:#176b45;color:#fff;padding:14px 16px;font-size:20px;font-weight:700}
+main{padding:12px 16px;max-width:600px;margin:auto}
+section{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px}
+h2{margin:0 0 8px;font-size:17px}
+input,select,button{width:100%;font:inherit;padding:11px;margin:5px 0;border-radius:8px;border:1px solid #bbc8c0;background:#fff;color:inherit}
+button{background:#176b45;color:#fff;border:0;font-weight:600}
+button.alt{background:#e3ece7;color:#17231d}
+.row{display:flex;gap:8px}li{padding:8px 0;border-bottom:1px solid #eee}ul{list-style:none;padding:0;margin:0}
+</style>
+</head>
+<body>
+<header>Milk Book</header>
+<main>
+<section>
+  <h2>Add a person</h2>
+  <form id="personForm">
+    <input id="name" placeholder="Name" required>
+    <input id="phone" type="tel" placeholder="Phone, e.g. 0712345678" required>
+    <select id="role"><option value="seller">Seller (I buy milk from them)</option><option value="buyer">Buyer (I sell milk to them)</option></select>
+    <select id="channel"><option value="wa">Has WhatsApp</option><option value="sms">SMS only</option></select>
+    <input id="price" type="number" step="0.01" min="0.01" placeholder="Price per litre (KSh)" required>
+    <button>Save person</button>
+  </form>
+</section>
+<section>
+  <h2>Record</h2>
+  <select id="who"></select>
+  <div id="balance"></div>
+  <input id="date" type="date">
+  <input id="litres" type="number" step="0.1" min="0.1" placeholder="Litres">
+  <button id="addMilk">Save milk</button>
+  <input id="amount" type="number" step="1" min="1" placeholder="Amount paid (KSh)">
+  <button id="addPay" class="alt">Save payment</button>
+  <div class="row"><button id="sendLast">Send last receipt</button><button id="sendMonth">Send month statement</button></div>
+  <ul id="history"></ul>
+</section>
+<section>
+  <h2>Backup</h2>
+  <button id="backup" class="alt">Download backup</button>
+  <label>Restore backup<input id="restore" type="file" accept=".json"></label>
+</section>
+</main>
+<script>
+const KEY='milkbook';
+const $=id=>document.getElementById(id);
+let db={people:[],entries:[]};
+try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){alert('Could not read saved data')}
+const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const money=n=>'KSh '+n.toLocaleString('en-KE',{maximumFractionDigits:2});
+const person=()=>db.people.find(p=>p.id===$('who').value);
+const mine=p=>db.entries.filter(e=>e.pid===p.id);
+const bal=p=>mine(p).reduce((s,e)=>s+(e.type==='milk'?e.total:-e.total),0);
+function intl(n){n=n.replace(/\D/g,'');return n.startsWith('0')?'254'+n.slice(1):n.length===9?'254'+n:n}
+function owing(p){const b=bal(p);if(Math.abs(b)<0.005)return 'Balance: settled';
+  const payer=p.role==='seller'?'Buyer owes seller':'Customer owes';
+  return b>0?payer+' '+money(b):'Paid in advance '+money(-b)}
+const line=e=>e.date+': '+(e.type==='milk'?e.litres+' L @ '+money(e.price)+' = '+money(e.total):'Paid '+money(e.total));
+function render(){
+  const sel=$('who').value;
+  $('who').replaceChildren(...db.people.map(p=>new Option(p.name+' ('+p.role+')',p.id)));
+  if(db.people.some(p=>p.id===sel))$('who').value=sel;
+  const p=person();
+  $('balance').textContent=p?owing(p):'Add a person first';
+  $('history').replaceChildren(...(p?mine(p).slice(-10).reverse():[]).map(e=>{const li=document.createElement('li');li.textContent=line(e);return li}));
+}
+$('personForm').onsubmit=ev=>{ev.preventDefault();
+  const p={id:String(Date.now()),name:$('name').value.trim(),phone:intl($('phone').value),role:$('role').value,channel:$('channel').value,price:+$('price').value};
+  db.people.push(p);save();ev.target.reset();render();$('who').value=p.id;render()};
+function add(type,input){
+  const p=person(),v=+$(input).value;
+  if(!p||!(v>0))return alert('Choose a person and enter a number above 0');
+  const e={pid:p.id,type,date:$('date').value||today()};
+  if(type==='milk'){e.litres=v;e.price=p.price;e.total=Math.round(v*p.price*100)/100}else e.total=v;
+  db.entries.push(e);save();$(input).value='';render()}
+$('addMilk').onclick=()=>add('milk','litres');
+$('addPay').onclick=()=>add('pay','amount');
+function send(p,text){
+  const t=encodeURIComponent(text);
+  if(p.channel==='wa'&&navigator.onLine)location.href='https://wa.me/'+p.phone+'?text='+t;
+  else{if(p.channel==='wa'&&!confirm('No internet. Send by SMS instead?'))return;
+    location.href='sms:+'+p.phone+'?body='+t}}
+$('sendLast').onclick=()=>{const p=person(),e=p&&mine(p).at(-1);if(!e)return alert('Nothing recorded yet');
+  send(p,'Hello '+p.name+',\n'+line(e)+'\n'+owing(p))};
+$('sendMonth').onclick=()=>{const p=person();if(!p)return;
+  const m=($('date').value||today()).slice(0,7),list=mine(p).filter(e=>e.date.startsWith(m));
+  const L=list.reduce((s,e)=>s+(e.litres||0),0);
+  send(p,'Hello '+p.name+', statement for '+m+'\n'+list.map(line).join('\n')+'\nTotal milk: '+Math.round(L*10)/10+' L\n'+owing(p))};
+$('who').onchange=render;
+$('backup').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='milkbook-'+today()+'.json';a.click()};
+$('restore').onchange=async ev=>{try{const d=JSON.parse(await ev.target.files[0].text());
+  if(!Array.isArray(d.people)||!Array.isArray(d.entries))throw 0;
+  if(confirm('Replace current data with this backup?')){db=d;save();render()}}catch(e){alert('Not a valid backup file')}};
+$('date').value=today();render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
