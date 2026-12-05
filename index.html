@@ -3,67 +3,127 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#176b45">
+<meta name="theme-color" content="#1d4e96">
 <title>Milk Book</title>
 <link rel="manifest" href="manifest.json">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f3f6f4;color:#17231d}
-header{background:#176b45;color:#fff;padding:14px 16px;font-size:20px;font-weight:700}
-main{padding:12px 16px;max-width:600px;margin:auto}
-section{background:#fff;border-radius:12px;padding:14px;margin-bottom:12px}
-h2{margin:0 0 8px;font-size:17px}
-input,select,button{width:100%;font:inherit;padding:11px;margin:5px 0;border-radius:8px;border:1px solid #bbc8c0;background:#fff;color:inherit}
-button{background:#176b45;color:#fff;border:0;font-weight:600}
-button.alt{background:#e3ece7;color:#17231d}
-.row{display:flex;gap:8px}li{padding:8px 0;border-bottom:1px solid #eee}ul{list-style:none;padding:0;margin:0}
+:root{--ink:#14233b;--blue:#1d4e96;--bg:#edf1f6;--card:#fff;--line:#d5dde8;--muted:#586579;--green:#17704a;--red:#a8322a}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;font-family:system-ui,-apple-system,Roboto,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45;font-variant-numeric:tabular-nums;padding-bottom:84px}
+header{background:var(--blue);color:#fff;padding:16px 16px 34px}
+.wrap{max-width:600px;margin:auto}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{margin:0;font-size:18px;font-weight:650}
+header input{width:auto;margin:0;padding:7px 10px;background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.35);color-scheme:dark}
+#heroL{font-size:56px;font-weight:750;letter-spacing:-.03em;line-height:1.05;margin-top:18px}
+#heroSub{opacity:.85}
+main{max-width:600px;margin:-18px auto 0;padding:0 16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+h2{margin:0 0 10px;font-size:16px}
+label{display:block;font-size:14px;color:var(--muted);margin-top:8px}
+input,select,button{font:inherit;width:100%;min-height:48px;padding:11px 12px;margin:4px 0;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+button{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;cursor:pointer}
+button.alt{background:#fff;color:var(--blue)}
+:focus-visible{outline:3px solid #e9a420;outline-offset:2px}
+#balance{font-weight:650;padding:10px 12px;margin:6px 0;background:var(--bg);border-radius:10px}
+.row{display:flex;gap:8px}
+ul{list-style:none;padding:0;margin:0}
+li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+li button{width:auto;min-height:40px;flex:none;margin:0;font-size:14px}
+li button.del{border:0;color:var(--red);background:none;padding:8px}
+li button.send{background:var(--green);border-color:var(--green)}
+ul:empty::after{content:attr(data-empty);color:var(--muted);font-size:15px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:right;padding:9px 0;border-top:1px solid var(--line);font-weight:400}
+th:first-child{text-align:left}thead th{border:0;color:var(--muted);font-size:14px}
+tr:last-child>*{font-weight:700}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{background:none;border:0;color:var(--muted);margin:0;padding:6px 2px;font-size:13px}
+nav button[aria-current=page]{background:#e3ebf7;color:var(--blue)}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;white-space:nowrap}
 </style>
 </head>
 <body>
-<header>Milk Book</header>
+<header><div class="wrap">
+  <div class="top"><h1>Milk Book</h1><input id="date" type="date" aria-label="Date"></div>
+  <div id="heroL">0 L</div>
+  <div id="heroSub"></div>
+</div></header>
 <main>
-<section><label>Date<input id="date" type="date"></label></section>
+<div data-tab="collect">
+<section>
+  <h2>Milk from a seller</h2>
+  <select id="who" aria-label="Seller"></select>
+  <div id="balance"></div>
+  <label for="litres">Litres collected</label>
+  <input id="litres" type="number" inputmode="decimal" step="0.1" min="0.1">
+  <button id="addMilk">Save milk</button>
+  <label for="amount">Amount paid (KSh)</label>
+  <input id="amount" type="number" inputmode="numeric" step="1" min="1">
+  <button id="addPay" class="alt">Save payment</button>
+</section>
+<section>
+  <h2>Seller's recent records</h2>
+  <ul id="history" data-empty="No records for this seller yet."></ul>
+  <div class="row"><button id="sendLast" class="alt">Send last receipt</button><button id="sendMonth" class="alt">Send month statement</button></div>
+</section>
+</div>
+<div data-tab="send" hidden>
+<section>
+  <h2>Messages for this date</h2>
+  <ul id="todayList" data-empty="No milk saved for this date. Save a collection first."></ul>
+</section>
+</div>
+<div data-tab="sales" hidden>
+<section>
+  <h2>Milk I sold</h2>
+  <label for="buyer">Customer name (needed if not fully paid)</label>
+  <input id="buyer" list="buyers"><datalist id="buyers"></datalist>
+  <label for="soldL">Litres sold</label>
+  <input id="soldL" type="number" inputmode="decimal" step="0.1" min="0.1">
+  <label for="soldP">Selling price per litre (KSh)</label>
+  <input id="soldP" type="number" inputmode="decimal" step="0.01" min="0.01">
+  <label for="got">Money received now (KSh), leave empty if fully paid</label>
+  <input id="got" type="number" inputmode="decimal" step="0.01" min="0">
+  <button id="addSale">Save sale</button>
+</section>
+<section>
+  <h2>Spoiled milk</h2>
+  <label for="badL">Litres spoiled</label>
+  <input id="badL" type="number" inputmode="decimal" step="0.1" min="0.1">
+  <button id="addBad" class="alt">Save spoiled milk</button>
+  <ul id="bad" data-empty="No spoiled milk saved."></ul>
+</section>
+<section><h2>Who owes me</h2><ul id="owes" data-empty="Nobody owes you right now."></ul></section>
+<section><h2>Customer payments</h2><ul id="paid" data-empty="No payments saved yet."></ul></section>
+<section><h2>Recent sales</h2><ul id="sales" data-empty="No sales saved yet."></ul></section>
+</div>
+<div data-tab="sellers" hidden>
 <section>
   <h2>Add or update a seller</h2>
   <form id="personForm">
-    <input id="name" placeholder="Name" required>
-    <input id="phone" type="tel" placeholder="Phone, e.g. 0712345678" required>
-    <select id="channel"><option value="wa">Has WhatsApp</option><option value="sms">SMS only</option></select>
-    <input id="price" type="number" step="0.01" min="0.01" placeholder="Price you pay per litre (KSh)" required>
+    <label for="name">Name</label><input id="name" required>
+    <label for="phone">Phone number</label><input id="phone" type="tel" placeholder="0712345678" required>
+    <label for="channel">Send messages by</label>
+    <select id="channel"><option value="wa">WhatsApp</option><option value="sms">SMS</option></select>
+    <label for="price">Price you pay per litre (KSh)</label><input id="price" type="number" inputmode="decimal" step="0.01" min="0.01" required>
     <button>Save seller</button>
   </form>
 </section>
-<section>
-  <h2>Milk from a seller</h2>
-  <select id="who"></select>
-  <div id="balance"></div>
-  <input id="litres" type="number" step="0.1" min="0.1" placeholder="Litres">
-  <button id="addMilk">Save milk</button>
-  <input id="amount" type="number" step="1" min="1" placeholder="Amount paid (KSh)">
-  <button id="addPay" class="alt">Save payment</button>
-  <div class="row"><button id="sendLast">Send last receipt</button><button id="sendMonth">Send month statement</button></div>
-  <ul id="history"></ul>
-</section>
-<section>
-  <h2>Today's messages</h2>
-  <ul id="todayList"></ul>
-</section>
-<section>
-  <h2>Milk I sold</h2>
-  <input id="soldL" type="number" step="0.1" min="0.1" placeholder="Litres sold">
-  <input id="soldP" type="number" step="0.01" min="0.01" placeholder="Selling price per litre (KSh)">
-  <button id="addSale">Save sale</button>
-  <ul id="sales"></ul>
-</section>
-<section>
-  <h2>Summary</h2>
-  <div id="summary" style="white-space:pre-line"></div>
-</section>
+</div>
+<div data-tab="reports" hidden>
+<div id="summary"></div>
 <section>
   <h2>Backup</h2>
   <button id="backup" class="alt">Download backup</button>
   <label>Restore backup<input id="restore" type="file" accept=".json"></label>
 </section>
+</div>
 </main>
+<nav>
+  <button data-go="collect">Collect</button><button data-go="send">Messages</button><button data-go="sales">Sales</button><button data-go="sellers">Sellers</button><button data-go="reports">Reports</button>
+</nav>
+<div id="toast" role="status" hidden></div>
 <script>
 const KEY='milkbook';
 const $=id=>document.getElementById(id);
@@ -71,6 +131,9 @@ let db={people:[],entries:[]};
 try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){alert('Could not read saved data')}
 const save=()=>localStorage.setItem(KEY,JSON.stringify(db));
 const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
+const clock=d=>d===today()?new Date().toTimeString().slice(0,5):'';
+let autoDay=today();
+function rollDate(){const t=today();if(t!==autoDay){if($('date').value===autoDay)$('date').value=t;autoDay=t;render()}}
 const money=n=>'KSh '+n.toLocaleString('en-KE',{maximumFractionDigits:2});
 const person=()=>db.people.find(p=>p.id===$('who').value);
 const mine=p=>db.entries.filter(e=>e.pid===p.id);
@@ -78,26 +141,56 @@ const bal=p=>mine(p).reduce((s,e)=>s+(e.type==='milk'?e.total:-e.total),0);
 function intl(n){n=n.replace(/\D/g,'');return n.startsWith('0')?'254'+n.slice(1):n.length===9?'254'+n:n}
 function owing(p){const b=bal(p);if(Math.abs(b)<0.005)return 'Balance: settled';
   return b>0?'To be paid to seller: '+money(b):'Seller paid in advance: '+money(-b)}
-const line=e=>e.date+': '+(e.type==='milk'?e.litres+' L @ '+money(e.price)+' = '+money(e.total):'Paid '+money(e.total));
+const line=e=>e.date+(e.time?' '+e.time:'')+': '+(e.type==='milk'?e.litres+' L @ '+money(e.price)+' = '+money(e.total):'Paid '+money(e.total));
 const sum=(a,k)=>Math.round(a.reduce((s,x)=>s+(x[k]||0),0)*100)/100;
 function button(text,fn){const b=document.createElement('button');b.type='button';b.className='alt';b.textContent=text;b.onclick=fn;return b}
-function delButton(list,item){return button('Delete',()=>{if(confirm('Delete this record?')){list.splice(list.indexOf(item),1);save();render()}})}
+function delButton(list,item){const b=button('Delete',()=>{if(confirm('Delete this record?')){list.splice(list.indexOf(item),1);save();render()}});b.className='del';return b}
+function show(tab){document.querySelectorAll('[data-tab]').forEach(x=>x.hidden=x.dataset.tab!==tab);
+  document.querySelectorAll('[data-go]').forEach(x=>x.dataset.go===tab?x.setAttribute('aria-current','page'):x.removeAttribute('aria-current'));window.scrollTo(0,0)}
+let timer;function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,2000)}
 function dayText(p){const d=$('date').value||today(),all=mine(p).filter(e=>e.type==='milk');
   const day=all.filter(e=>e.date===d),month=all.filter(e=>e.date.startsWith(d.slice(0,7))&&e.date<=d);
   return 'Hello '+p.name+', on '+d+' you sold me '+sum(day,'litres')+' L ('+money(sum(day,'total'))+').\nThis month so far: '+sum(month,'litres')+' L.\n'+owing(p)}
 function extras(){
-  db.sales=db.sales||[];
+  db.sales=db.sales||[];db.spoiled=db.spoiled||[];db.custPays=db.custPays||[];
   const d=$('date').value||today(),m=d.slice(0,7);
   const got=db.entries.filter(e=>e.type==='milk');
   $('todayList').replaceChildren(...db.people.filter(p=>got.some(e=>e.pid===p.id&&e.date===d)).map(p=>{
     const li=document.createElement('li');li.textContent=p.name+': '+sum(got.filter(e=>e.pid===p.id&&e.date===d),'litres')+' L';
-    li.append(button('Send message',()=>send(p,dayText(p))));return li}));
+    const sb=button('Send message',()=>send(p,dayText(p)));sb.className='send';li.append(sb);return li}));
   $('sales').replaceChildren(...db.sales.slice(-5).reverse().map(x=>{const li=document.createElement('li');
-    li.textContent=x.date+': '+x.litres+' L = '+money(x.total);li.append(delButton(db.sales,x));return li}));
-  const part=(label,f)=>{const b=got.filter(e=>f(e.date)),c=db.sales.filter(e=>f(e.date));
-    return label+'\nBought: '+sum(b,'litres')+' L, '+money(sum(b,'total'))+'\nSold: '+sum(c,'litres')+' L, '+money(sum(c,'total'))+'\nSales minus milk cost: '+money(sum(c,'total')-sum(b,'total'))};
-  $('summary').textContent=part(d,x=>x===d)+'\n\n'+part('Month '+m,x=>x.startsWith(m));
+    li.textContent=x.date+(x.time?' '+x.time:'')+': '+(x.buyer?x.buyer+', ':'')+x.litres+' L = '+money(x.total)+(x.paid<x.total?' (received '+money(x.paid)+')':'');li.append(delButton(db.sales,x));return li}));
+  const item=(text,btn)=>{const li=document.createElement('li');li.textContent=text;li.append(btn);return li};
+  $('bad').replaceChildren(...db.spoiled.slice(-5).reverse().map(x=>item(x.date+(x.time?' '+x.time:'')+': '+x.litres+' L',delButton(db.spoiled,x))));
+  $('paid').replaceChildren(...db.custPays.slice(-5).reverse().map(x=>item(x.date+': '+x.buyer+' paid '+money(x.amount),delButton(db.custPays,x))));
+  const customers=debts();
+  $('buyers').replaceChildren(...customers.map(c=>new Option(c.name)));
+  $('owes').replaceChildren(...customers.filter(c=>c.owed>0).map(c=>item(c.name+' (customer): '+money(c.owed),button('Record payment',()=>payDebt(c)))),
+    ...db.people.filter(p=>bal(p)<-0.004).map(p=>item(p.name+' (seller, paid in advance): '+money(-bal(p)),button('Open',()=>{$('who').value=p.id;render();show('collect')}))));
+  const el=(tag,text)=>{const x=document.createElement(tag);if(text!==undefined)x.textContent=text;return x};
+  const row=(tag,cells)=>{const tr=el('tr');tr.append(...cells.map((c,i)=>el(i?tag:'th',c)));return tr};
+  const part=(label,f)=>{const bt=got.filter(e=>f(e.date)),c=db.sales.filter(e=>f(e.date));
+    const box=el('section'),t=el('table'),head=el('thead'),body=el('tbody');
+    head.append(row('th',['','Litres','KSh']));
+    const n=x=>x.toLocaleString('en-KE');
+    body.append(row('td',['Bought',n(sum(bt,'litres')),n(sum(bt,'total'))]),row('td',['Sold',n(sum(c,'litres')),n(sum(c,'total'))]),
+      row('td',['Spoiled',n(sum(db.spoiled.filter(e=>f(e.date)),'litres')),'']),
+      row('td',['Sales minus milk cost','',n(Math.round((sum(c,'total')-sum(bt,'total'))*100)/100)]));
+    t.append(head,body);box.append(el('h2',label),t);return box};
+  $('summary').replaceChildren(part('Day: '+d,x=>x===d),part('Month: '+m,x=>x.startsWith(m)));
+  const day=got.filter(e=>e.date===d),count=new Set(day.map(e=>e.pid)).size;
+  $('heroL').textContent=sum(day,'litres')+' L';
+  $('heroSub').textContent='collected '+(d===today()?'today':'on '+d)+' from '+count+(count===1?' seller':' sellers');
 }
+const cents=n=>Math.round(n*100)/100;
+function debts(){const m=new Map();
+  const get=name=>{const k=name.toLowerCase();if(!m.has(k))m.set(k,{name,owed:0});return m.get(k)};
+  (db.sales||[]).forEach(x=>{if(x.buyer)get(x.buyer).owed+=x.total-(x.paid??x.total)});
+  (db.custPays||[]).forEach(x=>get(x.buyer).owed-=x.amount);
+  return [...m.values()].map(c=>({name:c.name,owed:cents(c.owed)}))}
+function payDebt(c){const v=prompt(c.name+' owes '+money(c.owed)+'. Amount paid now (KSh):');if(v===null)return;
+  const a=cents(+v);if(!(a>0&&a<=c.owed))return alert('Enter an amount above 0 and not more than '+money(c.owed));
+  db.custPays.push({buyer:c.name,amount:a,date:today()});save();render();toast('Payment saved')}
 function render(){
   const sel=$('who').value;
   $('who').replaceChildren(...db.people.map(p=>new Option(p.name,p.id)));
@@ -110,13 +203,14 @@ function render(){
 $('personForm').onsubmit=ev=>{ev.preventDefault();
   const p={id:String(Date.now()),name:$('name').value.trim(),phone:intl($('phone').value),channel:$('channel').value,price:+$('price').value};
   const old=db.people.find(x=>x.phone===p.phone);
-  if(old){p.id=old.id;Object.assign(old,p)}else db.people.push(p);save();ev.target.reset();render();$('who').value=p.id;render()};
+  if(old){p.id=old.id;Object.assign(old,p)}else db.people.push(p);save();ev.target.reset();render();$('who').value=p.id;render();toast('Seller saved');show('collect')};
 function add(type,input){
   const p=person(),v=+$(input).value;
   if(!p||!(v>0))return alert('Choose a seller and enter a number above 0');
-  const e={pid:p.id,type,date:$('date').value||today()};
+  rollDate();
+  const e={pid:p.id,type,date:$('date').value||today()};e.time=clock(e.date);
   if(type==='milk'){e.litres=v;e.price=p.price;e.total=Math.round(v*p.price*100)/100}else e.total=v;
-  db.entries.push(e);save();$(input).value='';render()}
+  db.entries.push(e);save();$(input).value='';render();toast(type==='milk'?'Milk saved':'Payment saved')}
 $('addMilk').onclick=()=>add('milk','litres');
 $('addPay').onclick=()=>add('pay','amount');
 function send(p,text){
@@ -132,15 +226,23 @@ $('sendMonth').onclick=()=>{const p=person();if(!p)return;
   send(p,'Hello '+p.name+', statement for '+m+'\n'+list.map(line).join('\n')+'\nTotal milk: '+Math.round(L*10)/10+' L\n'+owing(p))};
 $('who').onchange=render;
 $('date').onchange=render;
-$('addSale').onclick=()=>{const L=+$('soldL').value,pr=+$('soldP').value;
+$('addSale').onclick=()=>{const L=+$('soldL').value,pr=+$('soldP').value,buyer=$('buyer').value.trim();
   if(!(L>0&&pr>0))return alert('Enter litres and price above 0');
-  db.sales=db.sales||[];db.sales.push({date:$('date').value||today(),litres:L,price:pr,total:Math.round(L*pr*100)/100});
-  save();$('soldL').value='';render()};
+  const total=cents(L*pr),got=$('got').value===''?total:cents(+$('got').value);
+  if(!(got>=0&&got<=total))return alert('Money received must be between 0 and '+money(total));
+  if(got<total&&!buyer)return alert('Enter the customer name so you know who owes you');
+  rollDate();const d=$('date').value||today();db.sales.push({date:d,time:clock(d),buyer,litres:L,price:pr,total,paid:got});
+  save();$('soldL').value=$('got').value=$('buyer').value='';render();toast('Sale saved')};
+$('addBad').onclick=()=>{const L=+$('badL').value;if(!(L>0))return alert('Enter litres above 0');
+  rollDate();const d=$('date').value||today();db.spoiled.push({date:d,time:clock(d),litres:L});
+  save();$('badL').value='';render();toast('Spoiled milk saved')};
 $('backup').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));a.download='milkbook-'+today()+'.json';a.click()};
 $('restore').onchange=async ev=>{try{const d=JSON.parse(await ev.target.files[0].text());
   if(!Array.isArray(d.people)||!Array.isArray(d.entries))throw 0;
   if(confirm('Replace current data with this backup?')){db=d;save();render()}}catch(e){alert('Not a valid backup file')}};
-$('date').value=today();render();
+document.querySelectorAll('[data-go]').forEach(x=>x.onclick=()=>show(x.dataset.go));
+$('date').value=today();render();show(db.people.length?'collect':'sellers');
+document.addEventListener('visibilitychange',rollDate);setInterval(rollDate,60000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script>
 </body>
